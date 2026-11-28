@@ -286,38 +286,37 @@ class ProCameraPlugin :
     }
 
     private fun openCamera(front: Boolean, result: Result) {
-        handler.post {
-            try {
-                val id = findCameraId(front) ?: run {
-                    result.error("no_camera", "No camera found", null)
-                    return@post
-                }
-                cameraId = id
-                isFront = front
-                characteristics = cameraManager?.getCameraCharacteristics(id)
-                readCharacteristics()
-
-                // texture for preview
-                textureEntry?.release()
-                textureEntry = bindingTextureEntry()
-                val st = textureEntry!!.surfaceTexture()
-                val size = pickPreviewSize()
-                previewWidth = size.width
-                previewHeight = size.height
-                st.setDefaultBufferSize(size.width, size.height)
-                previewSurface = Surface(st)
-
-                imageReader?.close()
-                val jpegSize = pickJpegSize()
-                imageReader = ImageReader.newInstance(
-                    jpegSize.width, jpegSize.height, ImageFormat.JPEG, 2
-                )
-
-                openDevice(id, result)
-            } catch (e: Exception) {
-                Log.e(TAG, "openCamera failed", e)
-                result.error("open_failed", e.message, null)
+        // Runs on the platform (main) thread: SurfaceTexture creation via the
+        // Flutter texture registry must happen here, not on the camera thread.
+        try {
+            val id = findCameraId(front) ?: run {
+                result.error("no_camera", "No camera found", null)
+                return
             }
+            cameraId = id
+            isFront = front
+            characteristics = cameraManager?.getCameraCharacteristics(id)
+            readCharacteristics()
+
+            textureEntry?.release()
+            textureEntry = bindingTextureEntry()
+            val st = textureEntry!!.surfaceTexture()
+            val size = pickPreviewSize()
+            previewWidth = size.width
+            previewHeight = size.height
+            st.setDefaultBufferSize(size.width, size.height)
+            previewSurface = Surface(st)
+
+            imageReader?.close()
+            val jpegSize = pickJpegSize()
+            imageReader = ImageReader.newInstance(
+                jpegSize.width, jpegSize.height, ImageFormat.JPEG, 2
+            )
+
+            openDevice(id, result)
+        } catch (e: Exception) {
+            Log.e(TAG, "openCamera failed", e)
+            result.error("open_failed", e.message, null)
         }
     }
 
